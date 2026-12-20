@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<!--
+  A Bouquet For You — interactive 3D bouquet (single file, no build step).
+  Engine: three.js r128 (MIT). Everything else is original, procedural code:
+  meshes, shaders, dust particles, glass name rendering and input handling.
+  Deploy: drop this file in a repo as index.html and enable GitHub Pages.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>A Bouquet For You</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="An interactive 3D flower bouquet for the browser: stargazer lilies, roses, a blue morpho butterfly, glass lettering with a name, drifting petals and a dust-assembly intro. Built with three.js.">
+  <meta name="theme-color" content="#12080e">
+  <meta property="og:title" content="A Bouquet For You">
+  <meta property="og:description" content="An interactive 3D flower bouquet for the browser: stargazer lilies, roses, a blue morpho butterfly, glass lettering with a name, drifting petals and a dust-assembly intro. Built with three.js.">
+  <meta property="og:type" content="website">
+  <meta name="claude:search" content="An interactive 3D bouquet of pink stargazer lilies and roses in dusty-pink wrapping with a blue morpho butterfly whose butterflies shed the dust the bouquet is built from, with bokeh lights, companion butterflies and drifting petals. Drag to look around, pinch to zoom, tap flowers to bloom them, call the butterfly, snap the bouquet to dust, shower petals, switch moods, type a name for translucent glass lettering behind the bouquet, record a video. Works on phones. Also called a digital flower gift.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%90%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme:dark;
+    }
+    html,body {
+      touch-action:none;
+      -webkit-user-select:none;
+      user-select:none;
+      margin:0;
+      height:100%;
+      overflow:hidden;
+      background:#12080e;
+      color:#f4e6ea;
+      font-family:Georgia,serif;
+      overscroll-behavior:none;
+      -webkit-text-size-adjust:100%;
+      text-size-adjust:100%;
+    }
+    canvas {
+      position:fixed;
+      inset:0;
+      width:100%;
+      height:100%;
+      display:block;
+      touch-action:none;
+    }
+    .ttl {
+      position:fixed;
+      left:14px;
+      top:calc(10px + env(safe-area-inset-top,0px));
+      font-size:12px;
+      letter-spacing:.08em;
+      opacity:.8;
+      font-style:italic;
+      text-shadow:0 1px 8px #000;
+      pointer-events:none;
+    }
+    .glass {
+      background:rgba(22,10,17,.55);
+      border:1px solid rgba(255,220,232,.22);
+      backdrop-filter:blur(14px);
+      -webkit-backdrop-filter:blur(14px);
+      color:#f4e6ea;
+    }
+    #ed {
+      position:fixed;
+      right:12px;
+      top:calc(8px + env(safe-area-inset-top,0px));
+      display:none;
+      font:inherit;
+      font-size:11px;
+      padding:6px 12px;
+      border-radius:999px;
+      cursor:pointer;
+    }
+    #ed.show {
+      display:block;
+    }
+    .dock {
+      position:fixed;
+      left:0;
+      right:0;
+      bottom:calc(10px + env(safe-area-inset-bottom,0px));
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:8px;
+      pointer-events:none;
+    }
+    .dock>* {
+      pointer-events:auto;
+    }
+    .row {
+      display:flex;
+      gap:2px;
+      padding:5px;
+      border-radius:20px;
+      width:min(92vw,380px);
+      box-sizing:border-box;
+    }
+    .row button {
+      flex:1;
+      min-width:0;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:3px;
+      background:transparent;
+      border:0;
+      border-radius:14px;
+      padding:7px 0 6px;
+      color:#f4e6ea;
+      font:inherit;
+      cursor:pointer;
+      touch-action:manipulation;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .row i {
+      font-style:normal;
+      font-size:15px;
+      line-height:1;
+    }
+    .row span {
+      font-size:9px;
+      letter-spacing:.08em;
+      opacity:.85;
+      text-transform:uppercase;
+    }
+    .row button.on {
+      background:rgba(255,160,190,.24);
+    }
+    .row button:active {
+      background:rgba(255,160,190,.38);
+    }
+    #sv {
+      display:none;
+      font:inherit;
+      font-size:12px;
+      padding:8px 16px;
+      border-radius:999px;
+      cursor:pointer;
+    }
+    #sv.show {
+      display:block;
+    }
+    .nmbox {
+      border-radius:999px;
+      padding:2px;
+      width:min(78vw,290px);
+    }
+    .nmbox input {
+      width:100%;
+      box-sizing:border-box;
+      background:transparent;
+      border:0;
+      color:#f4e6ea;
+      font:inherit;
+      font-size:14px;
+      text-align:center;
+      padding:9px 12px;
+      outline:none;
+      -webkit-user-select:text;
+      user-select:text;
+    }
+    .nmbox input::placeholder {
+      color:#c9aab5;
+    }
+    .gone {
+      display:none;
+    }
+    #toast {
+      position:fixed;
+      left:50%;
+      transform:translateX(-50%);
+      bottom:calc(104px + env(safe-area-inset-bottom,0px));
+      padding:7px 15px;
+      border-radius:999px;
+      font-size:12px;
+      opacity:0;
+      transition:opacity .35s;
+      pointer-events:none;
+      white-space:nowrap;
+    }
+    .hint {
+      position:fixed;
+      left:0;
+      right:0;
+      top:calc(34px + env(safe-area-inset-top,0px));
+      text-align:center;
+      font-size:11px;
+      opacity:.75;
+      transition:opacity 1.2s;
+      pointer-events:none;
+      padding:0 14px;
+      text-shadow:0 1px 6px #000;
+    }
+    #err {
+      position: fixed; left: 8px; right: 8px; top: 58px; z-index: 9; display: none;
+      font: 10px monospace; color: #ffb4b4; background: rgba(40, 0, 0, .65);
+      padding: 4px 7px; border-radius: 6px; pointer-events: none;
+    }
+    .ttl, #ed, .dock, #sv { transition: opacity .7s ease; }
+    body.idle .ttl, body.idle #ed, body.idle .dock { opacity: 0; pointer-events: none; }
+    body.idle .dock > * { pointer-events: none; }
+    .sheet { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+      width: min(92vw, 360px); box-sizing: border-box; padding: 14px; border-radius: 18px; z-index: 5;
+      display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+    .sheet.gone { display: none; }
+    .sheet small { opacity: .7; line-height: 1.4; font-size: 11px; }
+    .sheet input { font: inherit; font-size: 16px; color: inherit; background: rgba(255,255,255,.07); border: 1px solid rgba(255,220,232,.22);
+      border-radius: 12px; padding: 9px 12px; outline: none; -webkit-user-select: text; user-select: text; min-width: 0; }
+    .sh-row { display: flex; gap: 8px; }
+    .sheet button, .sheet a { flex: 1; text-align: center; font: inherit; font-size: 13px; color: inherit; text-decoration: none; cursor: pointer;
+      background: rgba(255,160,190,.2); border: 1px solid rgba(255,220,232,.25); border-radius: 12px; padding: 10px 8px; }
+    .nmbox input { font-size: 16px; }
+    .shared #nmb, .shared #ed, .shared #share { display: none !important; }
+    #found { position: fixed; left: 0; right: 0; top: calc(64px + env(safe-area-inset-top, 0px)); text-align: center; font-size: 15px; letter-spacing: .06em; opacity: .9; pointer-events: none; text-shadow: 0 1px 8px #000; padding: 0 14px; }
+    #reveal { position: fixed; left: 50%; transform: translateX(-50%); width: min(88vw, 340px); box-sizing: border-box; padding: 11px 14px; border-radius: 16px; text-align: center; font-size: 13px; line-height: 1.45; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 4; }
+    #reveal { top: 38%; font-size: 26px; font-style: italic; padding: 22px 18px; }
+    .bubble { position: fixed; z-index: 6; transform: translate(-50%, -50%); font-size: 26px; font-style: italic; color: #ffe9ec; text-shadow: 0 0 18px #ff8fb8, 0 2px 8px #000; pointer-events: none; animation: rise 2.6s ease-out forwards; }
+    @keyframes rise { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.5); } 15% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -190%) scale(1); } }
+    .sheet { max-height: calc(100vh - 150px); overflow-y: auto; }
+    #bulb { position: fixed; left: 10px; top: calc(6px + env(safe-area-inset-top, 0px)); display: none; font-size: 20px; width: 42px; height: 42px; border-radius: 50%; padding: 0; cursor: pointer; z-index: 4; animation: bulb 2.6s ease-in-out infinite; }
+    .hunt #bulb { display: block; }
+    .hunt .ttl { left: 62px; }
+    @keyframes bulb { 0%, 100% { box-shadow: 0 0 0 rgba(255, 220, 120, 0); } 50% { box-shadow: 0 0 18px rgba(255, 220, 120, .65); } }
+    #gtext { white-space: pre-line; font-size: 13px; line-height: 1.5; opacity: .9; }
+    .sheet button.gone, .sheet a.gone { display: none; }
+  </style>
+</head>
+<body class="idle">
+  <canvas id="c"></canvas>
+
+  <div class="ttl">A Bouquet For You</div>
+  <button id="ed" class="glass">✎ Name</button>
+  <div id="err"></div>
+  <div class="hint" id="hint">Watch the butterflies build the bouquet · tap anywhere to take over</div>
+  <div id="toast" class="glass"></div>
+  <noscript><p style="position:fixed;top:40%;width:100%;text-align:center">Please enable JavaScript to see the bouquet.</p></noscript>
+
+  <div id="sheet" class="glass sheet gone" role="dialog" aria-label="Send this bouquet privately">
+    <strong>Send this bouquet privately</strong>
+    <input id="shn" maxlength="20" placeholder="Type his/her name…" autocomplete="off" aria-label="His or her name">
+    <input id="shm" maxlength="60" placeholder="Secret message, e.g. I love you" autocomplete="off" aria-label="Secret message">
+    <input id="shsite" type="url" placeholder="Your page address for a direct link, e.g. https://you.github.io/bouquet/" autocomplete="off" aria-label="Your page address">
+    <small>Encrypted on this device (AES-256). Each word of your message hides in a random flower, and your person gets hints to find them.</small>
+    <div class="sh-row"><button id="shgo">Create private link</button><button id="shx">Close</button></div>
+    <div id="shout" class="gone">
+      <small id="shnote"></small>
+      <div class="sh-row"><button id="shsend">Share…</button><a id="shwa" target="_blank" rel="noopener">WhatsApp</a></div>
+      <div class="sh-row"><button id="shcopy">Copy link</button><button id="shsave">Save as file</button></div>
+    </div>
+  </div>
+  <div id="guide" class="glass sheet gone" role="dialog" aria-label="How to find the secret message">
+    <strong>A secret message is hidden here 💌</strong>
+    <small id="gtext"></small>
+    <div class="sh-row"><button id="ghint">Next hint</button><button id="gglow">Make them glow</button></div>
+    <div class="sh-row"><button id="gshow" class="gone">Show me the message</button><button id="gclose">Close</button></div>
+  </div>
+  <button id="bulb" class="glass" aria-label="How to find the secret message">💡</button>
+  <div id="found" aria-live="polite"></div>
+  <div id="reveal" class="glass"></div>
+
+  <div class="dock">
+    <button id="sv" class="glass">⬇ Save video</button>
+    <div class="nmbox glass" id="nmb">
+      <input id="nm" maxlength="20" placeholder="Type his/her name…" enterkeyhint="done" autocomplete="off" aria-label="His or her name">
+    </div>
+    <div class="row glass">
+      <button id="snap"><i>✦</i><span id="snl">Snap</span></button>
+      <button id="md"><i>◐</i><span>Mood</span></button>
+      <button id="sp"><i>⟳</i><span>Spin</span></button>
+      <button id="rec"><i>●</i><span id="rl">Loop</span></button>
+      <button id="share"><i>➤</i><span>Share</span></button>
+    </div>
+  </div>
+
+  <!-- 3D engine (pinned version), with a backup source -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    if (typeof THREE === "undefined") {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');
+    }
+  </script>
+
+  <script>
+    (() => {
+      if (typeof THREE === "undefined") {
+        const d = document.getElementById("err");
+        d.style.display = "block";
+        d.textContent = "Could not load the 3D engine. Please check your internet connection and reopen.";
+        return;
+      }
+      // ── constants + helpers ──
+      const T = 15, SPAN = 5.5, END = 7.1, W0 = Math.PI * 2 / 15;
+      const ss = (a, b, x) => {
+        x = Math.min(1, Math.max(0, (x - a) / (b - a)));
+        return x * x * (3 - 2 * x);
+      };
+      const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      let seed = 5;
+      const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      const GA = Math.PI * (3 - Math.sqrt(5)), V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
+      // ── renderer, scene, camera, lights ──
+      const cv = document.getElementById("c");
+      const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+      R.outputEncoding = THREE.sRGBEncoding;
+      R.toneMapping = THREE.ACESFilmicToneMapping;
+      R.toneMappingExposure = 1;
+      R.shadowMap.enabled = true;
+      R.shadowMap.type = THREE.PCFSoftShadowMap;
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(1904151, 0.018);
+      function backdrop(stops) {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 456;
+        const x = c.getContext("2d"), g = x.createRadialGradient(128, 190, 10, 128, 228, 330);
+        g.addColorStop(0, stops[0]);
+        g.addColorStop(0.55, stops[1]);
+        g.addColorStop(1, stops[2]);
+        x.fillStyle = g;
+        x.fillRect(0, 0, 256, 456);
+        const t = new THREE.CanvasTexture(c);
+        t.encoding = THREE.sRGBEncoding;
+        return t;
+      }
+      scene.background = backdrop(["#5d3548", "#2d1824", "#12080e"]);
+      const cam = new THREE.PerspectiveCamera(30, 0.56, 0.1, 60);
+      scene.add(cam);
+      const HL = new THREE.HemisphereLight(16772850, 3809328, 0.75);
+      scene.add(HL);
+      const L1 = new THREE.DirectionalLight(16773346, 1.9);
+      L1.position.set(-3, 5, 5);
+      L1.castShadow = true;
+      Object.assign(L1.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 40 });
+      L1.shadow.mapSize.set(2048, 2048);
+      L1.shadow.bias = -4e-4;
+      L1.shadow.normalBias = 0.03;
+      scene.add(L1);
+      const L2 = new THREE.DirectionalLight(11454207, 1);
+      L2.position.set(4, 2, -4);
+      scene.add(L2);
+      const L3 = new THREE.DirectionalLight(16763096, 0.5);
+      L3.position.set(4, -1, 4);
+      scene.add(L3);
+      // ── bouquet root ──
+      const G = new THREE.Group();
+      scene.add(G);
+      // ── dissolve shader patch: voxels of each part appear after its dust arrives ──
+      const U = { uT: { value: 0 } };
+      function patch(m) {
+        if (m.userData.p) return m;
+        m.userData.p = 1;
+        m.onBeforeCompile = (s) => {
+          s.uniforms.uT = U.uT;
+          s.vertexShader = "attribute float aOrd;varying float vOrd;varying vec3 vP;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvOrd=aOrd;vP=position;");
+          s.fragmentShader = "uniform float uT;varying float vOrd;varying vec3 vP;\n" + s.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n{float n=fract(sin(dot(floor(vP*34.),vec3(12.9898,78.233,37.719)))*43758.5453);if(n>smoothstep(0.,1.,(uT-vOrd-.6)/.9)*1.02)discard;}");
+        };
+        return m;
+      }
+      const DM = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }));
+      const meshes = [];
+      function reg(o, ord) {
+        G.add(o);
+        o.traverse((m) => {
+          if (!m.isMesh) return;
+          m.material = patch(m.material);
+          m.geometry.setAttribute("aOrd", new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count).fill(ord), 1));
+          m.castShadow = m.receiveShadow = true;
+          m.customDepthMaterial = DM;
+          meshes.push(m);
+        });
+      }
+      // ── procedural mesh builder: fn(u,v) -> [x,y,z,r,g,b] ──
+      class MB {
+        constructor() {
+          this.p = [];
+          this.c = [];
+          this.i = [];
+        }
+        add(nu, nv, fn) {
+          const o = this.p.length / 3;
+          for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+            const q = fn(i / nu, j / nv);
+            this.p.push(q[0], q[1], q[2]);
+            this.c.push(Math.pow(q[3] / 255, 2.2), Math.pow(q[4] / 255, 2.2), Math.pow(q[5] / 255, 2.2));
+          }
+          for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+            const a = o + i * (nv + 1) + j, b = a + nv + 1;
+            this.i.push(a, b, a + 1, b, b + 1, a + 1);
+          }
+          return this;
+        }
+        mesh(m) {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
+          g.setAttribute("color", new THREE.Float32BufferAttribute(this.c, 3));
+          g.setIndex(this.i);
+          g.computeVertexNormals();
+          return new THREE.Mesh(g, m);
+        }
+      }
+      const mat = (r) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, side: THREE.DoubleSide });
+      const norm = (a) => {
+        const l = Math.hypot(...a);
+        return a.map((v) => v / l);
+      }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      // ── wrapper + stems ──
+      const PD = [150, 55, 95], PL = [255, 196, 212];
+      {
+        const b = new MB();
+        b.add(200, 44, (u, v) => {
+          const a = u * 6.2832, pl = Math.pow(Math.abs(Math.sin(a * 3.5)), 0.7), r = (0.15 + 0.8 * Math.pow(v, 0.85)) * (1 + 0.13 * v * pl);
+          return [r * Math.cos(a), -0.9 + 1.15 * v, r * Math.sin(a), ...mix(PD, PL, Math.min(1, 0.15 + 0.5 * v + 0.35 * pl))];
+        });
+        b.add(200, 20, (u, v) => {
+          const a = u * 6.2832, r = 0.15 + 0.33 * Math.pow(v, 0.8) * (1 + 0.12 * Math.sin(a * 9) * v);
+          return [r * Math.cos(a), -0.9 - 0.8 * v, r * Math.sin(a), ...mix(PD, PL, 0.35 + 0.4 * Math.abs(Math.sin(a * 4.5)))];
+        });
+        reg(b.mesh(mat(0.7)), 0);
+        const sm = new THREE.MeshStandardMaterial({ color: 5081660, roughness: 0.7 });
+        for (let i = 0; i < 6; i++) {
+          const s = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.7, 8), sm), a = i * 1.05;
+          s.position.set(Math.cos(a) * 0.1, -1.85, Math.sin(a) * 0.1);
+          s.rotation.set(Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12);
+          reg(s, 0.1);
+        }
+      }
+      // ── ribbon + bow ──
+      {
+        const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 16770266, roughness: 0.35 });
+        const w = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.03, 12, 60), m);
+        w.rotation.x = Math.PI / 2;
+        w.position.y = -0.88;
+        g.add(w);
+        for (const s of [-1, 1]) {
+          const l = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.026, 12, 48), m);
+          l.scale.y = 0.55;
+          l.position.set(s * 0.15, -0.85, 0.2);
+          l.rotation.y = s * 0.4;
+          g.add(l);
+          const t = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.012), m);
+          t.position.set(s * 0.06, -1.03, 0.22);
+          t.rotation.z = s * 0.22;
+          g.add(t);
+        }
+        reg(g, 0.5);
+      }
+      // ── foliage core fills the hollow dome ──
+      {
+        const b = new MB().add(60, 40, (u, v) => {
+          const ph = u * 6.2832, th = v * 1.55, r = 0.6 * (1 + 0.07 * Math.sin(ph * 13) * Math.sin(th * 17));
+          return [Math.sin(th) * Math.cos(ph) * r, 0.05 + Math.cos(th) * r, Math.sin(th) * Math.sin(ph) * r, ...mix([12, 60, 32], [40, 105, 52], 0.5 + 0.5 * Math.sin(ph * 9 + th * 11))];
+        });
+        reg(b.mesh(mat(0.7)), 0.6);
+      }
+      // ── leaves ──
+      function leaf(Bp, dir, Ls, ord) {
+        const d = norm(dir);
+        let sd = norm(cross(d, [0, 1, 0]));
+        if (isNaN(sd[0])) sd = [1, 0, 0];
+        const b = new MB().add(30, 10, (u, v) => {
+          const t = u, s = v * 2 - 1, w = 0.2 * Ls * Math.sin(Math.PI * Math.pow(t, 0.75)), c = Math.abs(s) < 0.1 ? [120, 195, 95] : mix([14, 75, 38], [75, 155, 72], t * 0.6 + 0.4 * Math.abs(s));
+          return [Bp[0] + d[0] * Ls * t + sd[0] * s * w, Bp[1] + d[1] * Ls * t - 0.34 * t * t * Ls + Math.abs(s) * w * 0.35, Bp[2] + d[2] * Ls * t + sd[2] * s * w, ...c];
+        });
+        reg(b.mesh(mat(0.5)), ord);
+      }
+      for (let k = 0; k < 10; k++) {
+        const a = k / 10 * 6.2832 + 0.3;
+        leaf([0.95 * Math.cos(a), 0.22, 0.95 * Math.sin(a)], [Math.cos(a) * 0.9, 0.4, Math.sin(a) * 0.9], 0.85, 0.7 + 0.05 * k);
+      }
+      for (let k = 0; k < 16; k++) {
+        const pl = Math.acos(1 - (k + 0.5) / 16 * (1 - Math.cos(1.3))), az = k * GA + 0.7, d = [Math.sin(pl) * Math.cos(az), Math.cos(pl), Math.sin(pl) * Math.sin(az)];
+        leaf([d[0] * 0.86, 0.05 + d[1] * 0.86, d[2] * 0.86], [d[0] + Math.sin(az) * 0.5, d[1] + 0.2, d[2] - Math.cos(az) * 0.5], 0.5, 1 + 0.05 * k);
+      }
+      // ── filler blossoms (baby's-breath style) ──
+      {
+        const b = new MB(), cols = [[255, 250, 245], [255, 225, 235], [255, 240, 205]];
+        for (let i = 0; i < 340; i++) {
+          const pl = Math.acos(1 - rnd() * (1 - Math.cos(1.35))), az = rnd() * 6.2832, rr = 0.92 + rnd() * 0.22, cx = Math.sin(pl) * Math.cos(az) * rr, cy = 0.05 + Math.cos(pl) * rr, cz = Math.sin(pl) * Math.sin(az) * rr, s = 0.024 + rnd() * 0.02, c = cols[i % 3];
+          b.add(6, 8, (u, v) => {
+            const th = u * Math.PI, ph = v * 6.2832;
+            return [cx + Math.sin(th) * Math.cos(ph) * s, cy + Math.cos(th) * s, cz + Math.sin(th) * Math.sin(ph) * s, ...c];
+          });
+        }
+        reg(b.mesh(mat(0.6)), 1.8);
+      }
+      // ── roses + lilies: varied stem lengths and tilt so heads break the dome silhouette ──
+      const NF = 30, LM = mat(0.4), RM = mat(0.55), stM = new THREE.MeshStandardMaterial({ color: 12573846, roughness: 0.6 }), anM = new THREE.MeshStandardMaterial({ color: 16751124, roughness: 0.5 }), gsM = new THREE.MeshStandardMaterial({ color: 4160053, roughness: 0.7 });
+      const tints = [[222, 62, 100], [243, 140, 160], [248, 185, 172]], flowers = [];
+      for (let k = 0; k < NF; k++) {
+        const pol = Math.acos(1 - (k + 0.5) / NF * (1 - Math.cos(1.35))), az = k * GA, lily = k % 4 === 0, d0 = V(Math.sin(pol) * Math.cos(az), Math.cos(pol), Math.sin(pol) * Math.sin(az)), rad = lily ? 1.12 + 0.3 * rnd() : 0.84 + 0.36 * rnd();
+        const c = V(d0.x * rad, 0.05 + d0.y * rad, d0.z * rad), d = d0.clone().add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.5)).normalize(), rot = rnd() * 6.28, g = new THREE.Group();
+        if (lily) {
+          const L = 0.4, b = new MB();
+          for (let p = 0; p < 6; p++) {
+            const ph = rot + p * Math.PI / 3, cp = Math.cos(ph), sp = Math.sin(ph);
+            b.add(34, 24, (u, v) => {
+              const t = u, s = v * 2 - 1, w = 0.33 * L * Math.sin(Math.PI * Math.pow(t, 0.62)) * (1 - 0.25 * t), r = L * t * 1.15, h = L * (0.9 * t - 0.95 * t * t) + 0.45 * w * s * s + 0.012 * Math.sin(s * 16) * (1 - t);
+              let col = mix(mix([125, 10, 45], [238, 70, 135], ss(0.1, 0.42, t)), [255, 242, 248], Math.max(ss(0.6, 1, Math.abs(s)) * 0.9, ss(0.82, 1, t)));
+              if (Math.abs(s) < 0.1 && t > 0.2) col = mix(col, [255, 150, 190], 0.4);
+              if (t > 0.08 && t < 0.6 && Math.sin(t * 80 + p * 5) * Math.sin(s * 48 + p * 2) > 0.55) col = [70, 0, 30];
+              return [cp * r - sp * s * w, h, sp * r + cp * s * w, ...col];
+            });
+          }
+          g.add(b.mesh(LM));
+          const th = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.14, 10), stM);
+          th.position.y = -0.02;
+          g.add(th);
+          for (let m = 0; m < 6; m++) {
+            const ph = rot + m * 1.047 + 0.5, tl = 0.25 + 0.1 * (m % 2), tip = V(Math.sin(tl) * Math.cos(ph) * 0.3, Math.cos(tl) * 0.3, Math.sin(tl) * Math.sin(ph) * 0.3);
+            const f = new THREE.Mesh(new THREE.CylinderGeometry(6e-3, 6e-3, 0.3, 6), stM);
+            f.position.copy(tip).multiplyScalar(0.5);
+            f.quaternion.setFromUnitVectors(UP, tip.clone().normalize());
+            g.add(f);
+            const a = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), anM);
+            a.scale.set(1, 1, 2.6);
+            a.position.copy(tip);
+            a.quaternion.copy(f.quaternion);
+            g.add(a);
+          }
+        } else {
+          const b = new MB(), tint = tints[k % 3], sz = 0.7 + 0.3 * rnd();
+          for (let i = 0; i < 18; i++) {
+            const f = i / 18, ph0 = i * GA, Rr = (0.06 + 0.14 * f) * sz, th1 = 0.5 + 1.2 * f, th0 = Math.max(0, th1 - 0.55), hw = 0.62 + 0.28 * f;
+            b.add(13, 18, (u, v) => {
+              const th = th0 + (th1 - th0) * u, phi = ph0 + (v - 0.5) * 2 * hw, Rl = Rr * (1 + 0.28 * ss(0.55, 1, u)) * (1 + 0.05 * Math.sin(phi * 8) * u), sn = Math.sin(th);
+              const c0 = mix(mix(tint, [255, 225, 215], f * 0.3), [255, 235, 225], ss(0.8, 1, u) * 0.45), ao = 0.55 + 0.45 * ss(0, 0.9, u);
+              return [sn * Math.cos(phi) * Rl, -Rr * 0.55 + Math.cos(th) * Rl, sn * Math.sin(phi) * Rl, c0[0] * ao, c0[1] * ao, c0[2] * ao];
+            });
+          }
+          g.add(b.mesh(RM));
+        }
+        g.position.copy(c);
+        g.quaternion.setFromUnitVectors(UP, d);
+        g.userData.fi = flowers.length;
+        flowers.push({ g, q0: g.quaternion.clone(), k, pop: -9 });
+        reg(g, 0.8 + 0.045 * k);
+        const e = c.clone().add(V(0, 0.35, 0)), len = e.length(), st = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, len, 6), gsM);
+        st.position.copy(c).add(V(0, -0.35, 0)).multiplyScalar(0.5);
+        st.quaternion.setFromUnitVectors(UP, e.normalize());
+        reg(st, 0.7);
+      }
+      // ── lily buds poking out of the silhouette ──
+      for (let k = 0; k < 7; k++) {
+        const pl = 0.45 + 0.16 * k, az = k * GA * 3, d = V(Math.sin(pl) * Math.cos(az), Math.cos(pl), Math.sin(pl) * Math.sin(az)), g = new THREE.Group(), b = new MB().add(10, 12, (u, v) => {
+          const ph = v * 6.2832, r = 0.065 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.8);
+          return [Math.cos(ph) * r, u * 0.42, Math.sin(ph) * r, ...mix([120, 180, 90], [255, 170, 200], ss(0.2, 0.8, u))];
+        });
+        g.add(b.mesh(mat(0.5)));
+        g.position.set(d.x * 1.1, 0.05 + d.y * 1.1, d.z * 1.1);
+        g.quaternion.setFromUnitVectors(UP, d);
+        reg(g, 1.7 + 0.04 * k);
+      }
+      // ── dust: the "snap" in reverse ──
+      G.updateMatrixWorld(true);
+      const dust = (() => {
+        let tot = 0;
+        meshes.forEach((m2) => tot += m2.geometry.attributes.position.count);
+        meshes.forEach((m2) => {
+          const pa = m2.geometry.attributes.position, oa = m2.geometry.attributes.aOrd.array, v = V(0, 0, 0);
+          for (let j = 0; j < pa.count; j++) {
+            v.set(pa.getX(j), pa.getY(j), pa.getZ(j)).applyMatrix4(m2.matrixWorld);
+            oa[j] = Math.min(1, Math.max(0, (v.y + 2.3) / 4.2)) * SPAN;
+          }
+        });
+        const NP = 52e3, pos = [], col = [], ord = [], rr = [];
+        meshes.forEach((m2) => {
+          const g2 = m2.geometry, pa = g2.attributes.position, ca = g2.attributes.color, n = Math.round(pa.count / tot * NP);
+          for (let i = 0; i < n; i++) {
+            const j = rnd() * pa.count | 0, v = V(pa.getX(j), pa.getY(j), pa.getZ(j)).applyMatrix4(m2.matrixWorld);
+            pos.push(v.x, v.y, v.z);
+            if (ca) col.push(ca.getX(j), ca.getY(j), ca.getZ(j));
+            else {
+              const c = m2.material.color;
+              col.push(c.r, c.g, c.b);
+            }
+            ord.push(g2.attributes.aOrd.array[j]);
+            rr.push(rnd(), rnd(), rnd());
+          }
+        });
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        g.setAttribute("aOrd", new THREE.Float32BufferAttribute(ord, 1));
+        g.setAttribute("aR", new THREE.Float32BufferAttribute(rr, 3));
+        const m = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: { uT: U.uT, uS: { value: 30 } },
+          vertexShader: `attribute float aOrd;attribute vec3 aR;attribute vec3 color;uniform float uT,uS;varying vec3 vC;varying float vA;
+      vec3 trail(float k,float tau){float ang=tau*10.+k*1.5708;float rad=2.1-.5*tau+.15*sin(tau*9.+k);return vec3(rad*cos(ang),-2.3+4.2*tau+.15*sin(tau*20.+k),rad*sin(ang));}
+      vec3 wob(float k,float s){return vec3(sin(s*1.7+k*2.3)*.35+sin(s*3.1+k)*.15,sin(s*2.1+k*1.7)*.25+sin(s*4.3+k*.5)*.1,sin(s*1.3+k*3.1)*.35+sin(s*2.9+k*2.)*.15);}
+  void main(){float p=clamp((uT-aOrd)/1.3,0.,1.);float e=1.-pow(1.-p,3.);
+       float kk=floor(aR.y*4.);vec3 st=trail(kk,clamp(aOrd/5.5,0.,1.))+wob(kk,aOrd)+(aR-.5)*.25;
+       vec3 q=mix(st,position,e);q+=vec3(0.,sin(e*6.+aR.z*6.),cos(e*6.+aR.y*6.))*.2*(1.-e)*(1.-e);
+       vec4 mv=modelViewMatrix*vec4(q,1.);gl_Position=projectionMatrix*mv;gl_PointSize=uS*(1.+aR.x*1.4)/-mv.z;vC=color;
+       vA=smoothstep(0.,.08,p)*(1.-smoothstep(0.,1.,(uT-aOrd-1.3)/.9))*(uT>aOrd?1.:0.);}`,
+          fragmentShader: `varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(pow(vC*1.4+.15,vec3(.4545)),vA*smoothstep(.5,.12,d));}`
+        });
+        const p = new THREE.Points(g, m);
+        p.frustumCulled = false;
+        G.add(p);
+        return p;
+      })();
+      // ── butterfly ──
+      function wingTex(stops = ["#0a2cc8", "#2c7dff", "#6fd8ff", "#c6f5ff"]) {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 192;
+        const x = c.getContext("2d");
+        x.beginPath();
+        x.ellipse(120, 70, 112, 54, -0.35, 0, 7);
+        x.moveTo(168, 138);
+        x.ellipse(96, 138, 72, 46, 0.5, 0, 7);
+        const g = x.createRadialGradient(10, 96, 4, 150, 96, 210);
+        stops.forEach((c2, i) => g.addColorStop([0, 0.5, 0.85, 1][i], c2));
+        x.fillStyle = g;
+        x.fill();
+        x.lineWidth = 16;
+        x.strokeStyle = "#04050d";
+        x.stroke();
+        x.save();
+        x.clip();
+        x.strokeStyle = "rgba(4,10,50,.45)";
+        x.lineWidth = 2;
+        for (let i = 0; i < 9; i++) {
+          x.beginPath();
+          x.moveTo(4, 96);
+          x.quadraticCurveTo(110, 30 + i * 16, 250, 10 + i * 22);
+          x.stroke();
+        }
+        x.fillStyle = "#fff";
+        for (let i = 0; i < 14; i++) {
+          x.beginPath();
+          x.arc(30 + i * 16, 18 + Math.abs(Math.sin(i * 1.3)) * 8 + (i > 7 ? 60 : 0), 3, 0, 7);
+          x.fill();
+        }
+        x.restore();
+        const t = new THREE.CanvasTexture(c);
+        t.encoding = THREE.sRGBEncoding;
+        t.anisotropy = 8;
+        return t;
+      }
+      const bf = new THREE.Group(), wt = wingTex(), wm = new THREE.MeshStandardMaterial({ map: wt, emissiveMap: wt, emissive: 16777215, emissiveIntensity: 0.5, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.4 });
+      const wg = new THREE.PlaneGeometry(0.78, 0.58);
+      wg.translate(0.39, 0, 0);
+      const wings = [1, -1].map((s) => {
+        const p = new THREE.Group(), m = new THREE.Mesh(wg, wm);
+        m.rotation.x = Math.PI / 2;
+        p.add(m);
+        p.scale.x = s;
+        bf.add(p);
+        return p;
+      });
+      {
+        const bm = new THREE.MeshStandardMaterial({ color: 657938, roughness: 0.6 }), b = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.014, 0.34, 10), bm);
+        b.rotation.x = Math.PI / 2;
+        bf.add(b);
+        const h = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), bm);
+        h.position.z = 0.18;
+        bf.add(h);
+      }
+      bf.scale.setScalar(0.9);
+      scene.add(bf);
+      const bpos = (t) => {
+        const a = 2.5 + t * W0 * 2;
+        return V(1.7 * Math.cos(a), 1.6 + 0.22 * Math.sin(t * W0 * 4), 1.7 * Math.sin(a));
+      };
+      // ── companion butterflies: only present while the bouquet builds or is absorbed ──
+      function miniButterfly(stops, scale) {
+        const tex = wingTex(stops), mt = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 16777215, emissiveIntensity: 0.5, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.4 }), g = new THREE.Group();
+        const ws = [1, -1].map((s) => {
+          const p = new THREE.Group(), m = new THREE.Mesh(wg, mt);
+          m.rotation.x = Math.PI / 2;
+          p.add(m);
+          p.scale.x = s;
+          g.add(p);
+          return p;
+        });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.014, 0.34, 10), new THREE.MeshStandardMaterial({ color: 657938, roughness: 0.6 }));
+        body.rotation.x = Math.PI / 2;
+        g.add(body);
+        g.scale.setScalar(scale);
+        g.visible = false;
+        scene.add(g);
+        return { g, ws };
+      }
+      const minis = [
+        { b: miniButterfly(["#b8860b", "#ffd166", "#fff1b8", "#ffffff"], 1), s: 0.42, R: 2.3, y: 0.6, sp: W0, ph: 1, fl: W0 * 45 },
+        { b: miniButterfly(["#c2185b", "#ff6fae", "#ffc2dd", "#fff0f7"], 1), s: 0.36, R: 2.8, y: 1.1, sp: -W0, ph: 3.4, fl: W0 * 53 },
+        { b: miniButterfly(["#ffffff", "#e8f1ff", "#cfe0ff", "#b3ccff"], 1), s: 0.3, R: 1.9, y: 1.9, sp: W0 * 2, ph: 5, fl: W0 * 60 },
+        /* extra butterflies only exist while the bouquet is absorbed */
+        { b: miniButterfly(["#00796b", "#4dd0c4", "#b2f5ee", "#ffffff"], 1), s: 0.34, R: 2.6, y: 0.2, sp: W0, ph: 2, fl: W0 * 48, extra: 1, thr: 0.15 },
+        { b: miniButterfly(["#6a1b9a", "#b388ff", "#e6d4ff", "#ffffff"], 1), s: 0.32, R: 3.1, y: 1.5, sp: -W0 * 2, ph: 4, fl: W0 * 55, extra: 1, thr: 0.35 },
+        { b: miniButterfly(["#e65100", "#ffab40", "#ffe0b2", "#fffaf0"], 1), s: 0.3, R: 2.1, y: 2.4, sp: W0, ph: 0.5, fl: W0 * 50, extra: 1, thr: 0.55 },
+        { b: miniButterfly(["#1565c0", "#64b5f6", "#bbdefb", "#ffffff"], 1), s: 0.28, R: 3.4, y: 0.9, sp: -W0, ph: 5.5, fl: W0 * 57, extra: 1, thr: 0.75 }
+      ];
+      const miniPos = (m, t) => {
+        const a = m.ph + t * m.sp;
+        return V(m.R * Math.cos(a), m.y + 0.35 * Math.sin(t * W0 * 2 + m.ph), m.R * Math.sin(a));
+      };
+      const trail = (k, tau) => {
+        const a = tau * 10 + k * Math.PI / 2, r = 2.1 - 0.5 * tau + 0.15 * Math.sin(tau * 9 + k);
+        return V(r * Math.cos(a), -2.3 + 4.2 * tau + 0.15 * Math.sin(tau * 20 + k), r * Math.sin(a));
+      };
+      // deterministic random wobble of a carrier butterfly at build time s (same formula as in the dust shader)
+      const wob = (k, s) => V(
+        Math.sin(s * 1.7 + k * 2.3) * 0.35 + Math.sin(s * 3.1 + k) * 0.15,
+        Math.sin(s * 2.1 + k * 1.7) * 0.25 + Math.sin(s * 4.3 + k * 0.5) * 0.1,
+        Math.sin(s * 1.3 + k * 3.1) * 0.35 + Math.sin(s * 2.9 + k * 2) * 0.15);
+      // free roaming, in real time: grows while the bouquet is absorbed
+      const drift = (k, t, a) => V(
+        Math.sin(t * W0 * 2 + k * 2.1) + 0.6 * Math.sin(t * W0 * 4 + k),
+        0.7 * Math.sin(t * W0 * 2 + k * 3) + 0.4 * Math.sin(t * W0 * 5 + k * 0.7),
+        Math.sin(t * W0 * 3 + k * 1.3) + 0.6 * Math.sin(t * W0 * 5 + k * 2)).multiplyScalar(a);
+      function toWorld(p) {
+        const c = Math.cos(G.rotation.y), s = Math.sin(G.rotation.y);
+        return V(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+      }
+      const miniAt = (m, i, t, tau, bl, roam) => m.extra
+        ? miniPos(m, t).add(drift(i + 1, t, 0.15 + 0.6 * roam))
+        : toWorld(trail(i + 1, tau).add(wob(i + 1, aT))).lerp(miniPos(m, t), bl).add(drift(i + 1, t, 0.12 + 0.9 * roam * (1 - bl)));
+      function ambientUpdate(t) {
+        const tau = Math.min(1, aT / SPAN), bl = ss(END - 0.9, END + 0.3, aT), absorbed = 1 - Math.min(1, aT / END);
+        const roam = (mode === "manual" ? 1 - Math.min(1, Math.abs(aGoal - aT) / 0.8) : 0) * absorbed;
+        minis.forEach((m, i) => {
+          const g = m.b.g;
+          // the finished scene keeps a single butterfly; companions fade in only while building or absorbing
+          const presence = m.extra ? ss(m.thr, m.thr + 0.25, absorbed) : Math.max(1 - bl, ss(0.15, 0.4, absorbed));
+          g.visible = presence > 0.01;
+          if (!g.visible) return;
+          g.scale.setScalar(m.s * (m.extra ? 1 : 1 + 0.8 * absorbed) * presence);
+          g.position.copy(miniAt(m, i, t, tau, bl, roam));
+          g.lookAt(miniAt(m, i, t + 0.05, Math.min(1, tau + 0.015), bl, roam));
+          const th = 0.1 + 0.85 * Math.sin(t * m.fl + 1.5 * Math.sin(t * W0 * 2 + i));
+          m.b.ws[0].rotation.z = th;
+          m.b.ws[1].rotation.z = -th;
+        });
+      }
+
+      // ── glass name: texture, distance field, shader ──
+      const nc = document.createElement("canvas");
+      nc.width = 1024;
+      nc.height = 256;
+      const nt = new THREE.CanvasTexture(nc);
+      nt.anisotropy = 4;
+      nt.minFilter = THREE.LinearMipmapLinearFilter;
+      const tc = document.createElement("canvas");
+      tc.width = 1024;
+      tc.height = 256;
+      let nameOn = false, nameT = 0, inflate = 24, glassOff = false;
+      // ── chamfer distance transform: distance (px) from each pixel to the nearest pixel whose mask value differs ──
+      function dtf(mk, w, h, val) {
+        const d = new Float32Array(w * h), a = 1, b = 1.4142;
+        for (let i = 0; i < w * h; i++) d[i] = mk[i] === val ? 1e9 : 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          let v = d[i];
+          if (!v) continue;
+          if (x > 0) v = Math.min(v, d[i - 1] + a);
+          if (y > 0) {
+            v = Math.min(v, d[i - w] + a);
+            if (x > 0) v = Math.min(v, d[i - w - 1] + b);
+            if (x < w - 1) v = Math.min(v, d[i - w + 1] + b);
+          }
+          d[i] = v;
+        }
+        for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+          const i = y * w + x;
+          let v = d[i];
+          if (!v) continue;
+          if (x < w - 1) v = Math.min(v, d[i + 1] + a);
+          if (y < h - 1) {
+            v = Math.min(v, d[i + w] + a);
+            if (x < w - 1) v = Math.min(v, d[i + w + 1] + b);
+            if (x > 0) v = Math.min(v, d[i + w - 1] + b);
+          }
+          d[i] = v;
+        }
+        return d;
+      }
+      function setName(v) {
+        const x = tc.getContext("2d"), w = 1024, h = 256;
+        x.clearRect(0, 0, w, h);
+        nameOn = !!v;
+        if (v) {
+          let fs = 190;
+          const F = (n) => "800 " + n + 'px "Arial Rounded MT Bold","Nunito","Trebuchet MS",Verdana,Arial,sans-serif', st = (n) => n * 0.1;
+          x.font = F(fs);
+          if ("letterSpacing" in x) x.letterSpacing = Math.round(fs * 0.03) + "px";
+          while (x.measureText(v).width + st(fs) > 900 && fs > 46) {
+            fs -= 6;
+            x.font = F(fs);
+            if ("letterSpacing" in x) x.letterSpacing = Math.round(fs * 0.03) + "px";
+          }
+          x.textAlign = "center";
+          x.textBaseline = "middle";
+          x.fillStyle = "#fff";
+          x.strokeStyle = "#fff";
+          x.lineJoin = "round";
+          x.lineWidth = st(fs);
+          x.strokeText(v, 512, 132);
+          x.fillText(v, 512, 132);
+          inflate = Math.max(10, fs * 0.105);
+          const im = x.getImageData(0, 0, w, h), mk = new Uint8Array(w * h);
+          for (let i = 0; i < w * h; i++) mk[i] = im.data[i * 4 + 3] > 110 ? 1 : 0;
+          const di = dtf(mk, w, h, 1), dout = dtf(mk, w, h, 0), o = nc.getContext("2d"), out = o.createImageData(w, h);
+          for (let i = 0; i < w * h; i++) {
+            out.data[i * 4] = Math.min(255, di[i] * 6);
+            out.data[i * 4 + 1] = Math.min(255, dout[i] * 8);
+            out.data[i * 4 + 2] = 0;
+            out.data[i * 4 + 3] = 255;
+          }
+          o.putImageData(out, 0, 0);
+          if (!nameT) nameT = now();
+        } else {
+          nc.getContext("2d").clearRect(0, 0, w, h);
+          nameT = 0;
+        }
+        gm.uniforms.R.value = inflate;
+        nt.needsUpdate = true;
+      }
+      // ── glass name: a slab floating in the dark behind the bouquet ──
+      let TW = 2.6;
+      const TY = 1, GLASS_Z = -3.38;
+      const gm = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: { m: { value: nt }, bg: { value: scene.background }, res: { value: new THREE.Vector2(1080, 1920) }, gA: { value: new THREE.Color(1, 0.45, 0.7) }, gB: { value: new THREE.Color(1, 0.78, 0.88) }, t: { value: 0 }, o: { value: 0 }, tr: { value: 0 }, R: { value: 24 } },
+        vertexShader: "uniform float t;varying vec2 v;varying vec3 vWP;void main(){v=uv;float k=.85+.15*sin(t*.4189);vec4 w=modelMatrix*vec4(position,1.);w.z+=k*.04*sin(uv.x*3.-t*.4189);w.y+=k*.015*sin(t*.4189);vWP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
+        fragmentShader: `uniform sampler2D m,bg;uniform float t,o,tr,R;uniform vec2 res;uniform vec3 gA,gB;varying vec2 v;varying vec3 vWP;
+     vec2 W(vec2 p){float k=.85+.15*sin(t*.4189);return p+k*vec2(.003*sin(p.y*7.+t*.4189),.005*sin(p.x*5.+t*.4189));}
+     float D(vec2 p){return texture2D(m,W(p)).r*255./6.;}
+     float Q(vec2 p){return texture2D(m,W(p)).g*255./8.;}
+     float RV(vec2 p){return smoothstep(0.,.35,tr*.9-p.x*.9+.1);}
+     float H(vec2 p){float x=clamp(D(p)/(R*(1.+.06*sin(t*1.2566+p.x*6.))),0.,1.);return sqrt(1.-(1.-x)*(1.-x))*RV(p);}
+     void main(){vec2 px=vec2(1./1024.,1./256.);float d=D(v);float rv=RV(v);float a=smoothstep(.4,1.6,d)*min(1.,rv*4.);
+      float sh=(1.-smoothstep(0.,12.,Q(v-px*vec2(7.,-10.))))*(1.-a)*rv;
+      float e=1.5;vec2 ox=vec2(px.x*e,0.),oy=vec2(0.,px.y*e);float Th=R*.85;
+      vec3 n=normalize(vec3(-Th*(H(v+ox)-H(v-ox))/(2.*e),-Th*(H(v+oy)-H(v-oy))/(2.*e),1.));
+      float hh=H(v);
+      n.xy+=.04*hh*vec2(sin(v.x*22.+t*1.6755+v.y*9.),cos(v.y*16.+t*1.2566+v.x*11.));n=normalize(n);
+      vec3 V=normalize(cameraPosition-vWP);
+      vec2 suv=gl_FragCoord.xy/res;vec2 off=n.xy*(70.*(.25+hh))/res;
+      vec3 bgc=vec3(texture2D(bg,suv+off*1.18).r,texture2D(bg,suv+off).g,texture2D(bg,suv+off*.82).b);
+      vec3 tint=mix(gA,gB,.5+.5*sin(v.x*3.+v.y*1.5+t*.4189));
+      vec3 base=tint*(.7+.5*(1.-hh*.5))+bgc*.35;
+      float fr=pow(1.-max(dot(n,V),0.),2.2);base+=fr*(.25+.4*tint);
+      vec3 L1=normalize(vec3(-3.,5.,5.)),L2=normalize(vec3(3.,-1.5,4.));
+      float h1=max(dot(n,normalize(L1+V)),0.);
+      float sp=pow(h1,70.)*1.5+pow(max(dot(n,normalize(L2+V)),0.),40.)*.6+pow(h1,8.)*.16;
+      base+=vec3(1.)*sp;
+      float ol=1.-smoothstep(0.,3.2,d);base=mix(base,base*.3+vec3(.03,.06,.1),ol*.6);
+      float ring=smoothstep(3.,5.,d)*(1.-smoothstep(5.,8.5,d));base+=ring*.16*(.4+fr);
+      float sw=smoothstep(.93,1.,sin(v.x*4.-t*1.2566+v.y*2.))*(.3+fr);
+      float pu=exp(-pow((fract(t*.2)*1.6-.3-v.x)*7.,2.))*(.4+fr);
+      base+=vec3(1.)*(sw*.5+pu*.6);
+      float al=clamp(a*(.3+.2*hh+.55*fr+.55*ol+.9*min(sp,1.)+.12*ring+.4*(sw+pu)),0.,1.);
+      vec3 outc=mix(vec3(.02,0.,.03),max(base,0.),a);
+      gl_FragColor=vec4(pow(outc,vec3(.4545)),max(al,sh*.35)*o);}`
+      });
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 96, 24), gm);
+      glass.visible = false;
+      glass.position.set(0, TY, GLASS_Z);
+      scene.add(glass);
+      function glassUpdate(t) {
+        glass.visible = nameOn && !glassOff;
+        if (!glass.visible) return;
+        glass.scale.set(TW, TW / 4, 1);
+        const u = gm.uniforms;
+        u.t.value = t;
+        u.o.value = ss(0, 1, (now() - nameT) / 1.2);
+        u.tr.value = now() - nameT;
+      }
+      const nmI = document.getElementById("nm"), nmB = document.getElementById("nmb"), edB = document.getElementById("ed");
+      nmI.addEventListener("input", () => setName(nmI.value.trim().toUpperCase()));
+      nmI.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          nmI.blur();
+        }
+      });
+      nmI.addEventListener("blur", () => {
+        if (nmI.value.trim()) {
+          nmB.classList.add("gone");
+          edB.classList.add("show");
+          toast("Name added");
+        }
+      });
+      edB.onclick = () => {
+        nmB.classList.remove("gone");
+        edB.classList.remove("show");
+        nmI.focus();
+      };
+      // ── size, petals, helpers ──
+      let aspect = 0.56;
+      function rs() {
+        const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(26e5 / (w * h)));
+        R.setPixelRatio(dpr);
+        R.setSize(w, h, false);
+        aspect = w / h;
+        TW = 1.5 * 2 * (8.4 * Math.max(1, 0.58 / aspect) + 3.4) * 0.268 * Math.min(aspect, 1.2);
+        cam.aspect = aspect;
+        cam.updateProjectionMatrix();
+        gm.uniforms.res.value.set(cv.width, cv.height);
+        dust.material.uniforms.uS.value = h * dpr * 0.016;
+      }
+      addEventListener("resize", rs);
+      rs();
+      const now = () => performance.now() / 1e3, $ = (id) => document.getElementById(id), hint = $("hint");
+      function showErr(e) {
+        const d = $("err");
+        d.style.display = "block";
+        d.textContent = String(e && e.message || e).slice(0, 160);
+      }
+      let CONTROLS_HINT = "Drag to look around \xB7 tap a flower to bloom it \xB7 tap the air to call the butterfly \xB7 pinch to zoom";
+      let hintTimer = setTimeout(() => hint.style.opacity = 0, 12e3), introDone = false, cinOn = true, cinW = 1;
+      // interface stays out of the way: hidden during the opening, fades after 5 s without touch
+      let idleAt = 0;
+      const poke = () => {
+        if (!introDone && cinOn) return;
+        idleAt = now();
+        document.body.classList.remove("idle");
+      };
+      ["pointerdown", "pointermove", "keydown"].forEach((ev) => addEventListener(ev, poke, { passive: true }));
+      // ── petals ──
+      const NPT = 320, pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.17, 0.11, 2, 1), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6, emissive: 4198428 }), NPT), pp = [], dum = new THREE.Object3D(), pcol = [[255, 150, 180], [255, 200, 215], [245, 90, 130], [255, 235, 225]];
+      pm.frustumCulled = false;
+      scene.add(pm);
+      for (let i = 0; i < NPT; i++) {
+        pp.push({ p: V(0, -99, 0), v: V(0, 0, 0), r: V(rnd() * 6, rnd() * 6, rnd() * 6), w: 1 + rnd() * 3, life: 0 });
+        const c = pcol[i % 4];
+        pm.setColorAt(i, new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255));
+      }
+      let pi = 0;
+      function emit(n, o, spd2, up) {
+        for (let i = 0; i < n; i++) {
+          const q = pp[pi++ % NPT];
+          q.p.copy(o);
+          q.v.set((rnd() - 0.5) * spd2, (rnd() - 0.2) * spd2 + up, (rnd() - 0.5) * spd2);
+          q.life = 6 + rnd() * 2;
+        }
+      }
+      // ── moods: lighting + backdrop + glass tint, cycled by the Mood button ──
+      const MOODS = [
+        { n: "Rose", bg: ["#5d3548", "#2d1824", "#12080e"], fog: 1904151, key: 16773346, rim: 11454207, hs: 16772850, hg: 3809328, ex: 1, ga: [1, 0.45, 0.7], gb: [1, 0.8, 0.9] },
+        { n: "Midnight", bg: ["#2f4a7a", "#162341", "#060a18"], fog: 660006, key: 13623551, rim: 6988031, hs: 12375295, hg: 1055290, ex: 1.05, ga: [0.3, 0.5, 1], gb: [0.45, 0.92, 1] },
+        { n: "Golden hour", bg: ["#8a5a2a", "#4a2a14", "#1a0c05"], fog: 2035718, key: 16766617, rim: 16751194, hs: 16770240, hg: 4860432, ex: 1.1, ga: [1, 0.72, 0.25], gb: [1, 0.45, 0.4] },
+        { n: "Emerald", bg: ["#1f5a4a", "#0f2f2a", "#04100e"], fog: 532507, key: 15269874, rim: 8060872, hs: 13697e3, hg: 798760, ex: 1, ga: [0.2, 0.85, 0.6], gb: [0.6, 0.95, 0.35] }
+      ];
+      function setMood(i, quiet) {
+        const m = MOODS[i];
+        scene.background.dispose();
+        scene.background = backdrop(m.bg);
+        gm.uniforms.bg.value = scene.background;
+        gm.uniforms.gA.value.setRGB(...m.ga);
+        gm.uniforms.gB.value.setRGB(...m.gb);
+        scene.fog.color.setHex(m.fog);
+        L1.color.setHex(m.key);
+        L2.color.setHex(m.rim);
+        HL.color.setHex(m.hs);
+        HL.groundColor.setHex(m.hg);
+        R.toneMappingExposure = m.ex;
+        document.body.style.background = m.bg[2];
+        if (!quiet) toast(m.n);
+      }
+      // ── input: drag to orbit, pinch to zoom, tap to bloom or call the butterfly ──
+      const ptr = /* @__PURE__ */ new Map(), ray = new THREE.Raycaster(), mv2 = new THREE.Vector2(), bfCur = V(2.1, -2.3, 0), hd = V(0, 0, 1);
+      const AZ = 1;
+      let azU = 0, pitU = 0, zoomU = 1, dX = 0, dY = 0, dT = 0, mx = 0, bfTarget = null, bfUntil = 0;
+      const clz = (z) => Math.max(0.4, Math.min(1.7, z));
+      function tap(x, y) {
+        mv2.set(x / innerWidth * 2 - 1, -y / innerHeight * 2 + 1);
+        ray.setFromCamera(mv2, cam);
+        const hits = ray.intersectObjects(flowers.map((f) => f.g), true);
+        if (hits.length) {
+          let o = hits[0].object;
+          while (o && o.userData.fi === void 0) o = o.parent;
+          if (o) {
+            flowers[o.userData.fi].pop = now();
+            onFlower(o.userData.fi, x, y);
+            emit(28, o.getWorldPosition(V(0, 0, 0)), 1.7, 0.7);
+            navigator.vibrate && navigator.vibrate(18);
+            return;
+          }
+        }
+        const pt = V(0, 0, 0);
+        if (ray.ray.intersectPlane(new THREE.Plane(cam.position.clone().normalize(), 0), pt)) {
+          bfTarget = pt;
+          bfUntil = now() + 4.5;
+        }
+      }
+      let yawV = 0;
+      cv.addEventListener("pointerdown", (e) => {
+        try {
+          cv.setPointerCapture(e.pointerId);
+        } catch (_) {
+        }
+        if (!ptr.size) {
+          dX = e.clientX;
+          dY = e.clientY;
+          dT = now();
+        }
+        yawV = 0;
+        ptr.set(e.pointerId, [e.clientX, e.clientY]);
+        hint.style.opacity = 0;
+        cinOn = false;
+      });
+      addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse" && !ptr.size) mx = e.clientX / innerWidth - 0.5;
+        const o = ptr.get(e.pointerId);
+        if (!o) return;
+        if (ptr.size === 1) {
+          const dx = (e.clientX - o[0]) * 0.011;
+          azU = Math.max(-AZ, Math.min(AZ, azU - dx));
+          yawV = yawV * 0.5 + dx * 30;
+          pitU = Math.max(-0.08, Math.min(0.5, pitU + (e.clientY - o[1]) * 4e-3));
+        } else if (ptr.size === 2) {
+          const ot = [...ptr.entries()].find(([id]) => id !== e.pointerId)[1];
+          zoomU = clz(zoomU * Math.hypot(o[0] - ot[0], o[1] - ot[1]) / Math.max(20, Math.hypot(e.clientX - ot[0], e.clientY - ot[1])));
+        }
+        ptr.set(e.pointerId, [e.clientX, e.clientY]);
+      });
+      ["pointerup", "pointercancel"].forEach((n) => addEventListener(n, (e) => {
+        const was = ptr.size;
+        if (!ptr.has(e.pointerId)) return;
+        ptr.delete(e.pointerId);
+        if (n === "pointerup" && was === 1 && Math.hypot(e.clientX - dX, e.clientY - dY) < 10 && now() - dT < 0.4) tap(e.clientX, e.clientY);
+      }));
+      cv.addEventListener("lostpointercapture", (e) => ptr.delete(e.pointerId));
+      cv.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+      cv.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        zoomU = clz(zoomU * (1 + e.deltaY * 1e-3));
+      }, { passive: false });
+      cv.addEventListener("dblclick", () => {
+        azU = 0;
+        pitU = 0;
+        zoomU = 1;
+      });
+      // ── dock buttons ──
+      let mode = "auto", aT = 0, aGoal = END, snapped = false, spin = true, spinA = 0, mood = 0, clock = 0, rec = null, chunks = [], recording = false, vidBlob = null, vidURL = null, tt = 0, recT0 = 0;
+      function toast(m) {
+        const e = $("toast");
+        e.textContent = m;
+        e.style.opacity = 1;
+        clearTimeout(tt);
+        tt = setTimeout(() => e.style.opacity = 0, 1700);
+      }
+      $("snap").onclick = () => {
+        snapped = !snapped;
+        mode = "manual";
+        cinOn = true;
+        aGoal = snapped ? 0 : END;
+        $("snl").textContent = snapped ? "Assemble" : "Snap";
+        $("snap").classList.toggle("on", snapped);
+        toast(snapped ? "The butterflies take it all in\u2026" : "The butterflies let it bloom again");
+      };
+      $("md").onclick = () => setMood(mood = (mood + 1) % MOODS.length);
+      $("sp").onclick = () => {
+        spin = !spin;
+        $("sp").classList.toggle("on", spin);
+        toast(spin ? "Auto-spin on" : "Auto-spin off");
+      };
+      $("sp").classList.add("on");
+      if (!(window.MediaRecorder && cv.captureStream)) $("rec").style.display = "none";
+      $("rec").onclick = () => {
+        if (recording) return;
+        const mt = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+        try {
+          rec = new MediaRecorder(cv.captureStream(60), { mimeType: mt, videoBitsPerSecond: 12e6 });
+        } catch (e) {
+          toast("Recording not supported here");
+          return;
+        }
+        chunks = [];
+        rec.ondataavailable = (e) => chunks.push(e.data);
+        rec.onstop = () => {
+          vidBlob = new Blob(chunks, { type: "video/webm" });
+          vidURL = URL.createObjectURL(vidBlob);
+          $("sv").classList.add("show");
+          $("rec").classList.remove("on");
+          $("rl").textContent = "Record";
+          toast("Video ready \u2014 tap Save");
+        };
+        mode = "auto";
+        cinOn = true;
+        introDone = true;
+        snapped = false;
+        $("snl").textContent = "Snap";
+        $("snap").classList.remove("on");
+        recording = true;
+        $("rec").classList.add("on");
+        clock = Math.max(clock, END);
+        recT0 = clock;
+        rec.start();
+        toast("Recording one seamless 15 s loop\u2026");
+      };
+      $("sv").onclick = async () => {
+        try {
+          const file = new File([vidBlob], "bouquet.webm", { type: "video/webm" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: "A Bouquet For You" });
+            return;
+          }
+        } catch (e) {
+        }
+        const a = document.createElement("a");
+        a.href = vidURL;
+        a.download = "bouquet.webm";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+      // ── private box: end-to-end encrypted, the name and message never touch a server ──
+      // Name, mood and the secret message are sealed with AES-256-GCM in this browser. The key travels with the box
+      // (in the URL fragment after "#", which browsers never send anywhere, or inside a saved box file), so servers,
+      // link previews and the host of this page see nothing readable.
+      const sheet = $("sheet");
+      let lastUrl = "", lastBox = null;
+      const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      const unb64 = (str) => Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      async function seal(payload) {
+        const iv = crypto.getRandomValues(new Uint8Array(12)), data = new TextEncoder().encode(JSON.stringify(payload));
+        const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt"]);
+        const raw = await crypto.subtle.exportKey("raw", key);
+        return "k." + b64u(raw) + "." + b64u(iv) + "." + b64u(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data));
+      }
+      async function unseal(token) {
+        const [, a, b, c] = token.split(".");
+        const key = await crypto.subtle.importKey("raw", unb64(a), "AES-GCM", false, ["decrypt"]);
+        return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(b) }, key, unb64(c))));
+      }
+      // a self-contained copy of this page with the sealed box inside: works from a downloaded file, no web address needed
+      function boxHtml(token) {
+        const root = document.documentElement.cloneNode(true), body = root.querySelector("body");
+        body.className = "idle";
+        root.querySelectorAll("input").forEach((el) => el.removeAttribute("value"));
+        root.querySelector("#sheet").className = "glass sheet gone";
+        root.querySelector("#shout").className = "gone";
+        root.querySelector("#sv").className = "glass";
+        root.querySelector("#toast").textContent = "";
+        root.querySelectorAll(".row button").forEach((el) => el.classList.remove("on"));
+        root.querySelector("#snl").textContent = "Snap";
+        root.querySelector("#rl").textContent = "Loop";
+        root.querySelector("title").textContent = "A Bouquet For You";
+        const box = document.createElement("script");
+        box.type = "application/json";
+        box.id = "box";
+        box.textContent = JSON.stringify({ t: token });
+        body.insertBefore(box, body.firstChild);
+        return "<!DOCTYPE html>\n" + root.outerHTML;
+      }
+      function saveBox() {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(lastBox);
+        a.download = lastBox.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        toast("Box saved \u2014 send the file on WhatsApp");
+      }
+      // pick n different flowers at random (cryptographic randomness)
+      function pickFlowers(n) {
+        const pool = flowers.map((_, i) => i), out = [], r = crypto.getRandomValues(new Uint32Array(n));
+        for (let i = 0; i < n; i++) out.push(pool.splice(r[i] % pool.length, 1)[0]);
+        return out;
+      }
+      // ── the hunt: every word of the secret message hides in a random flower; the bulb explains and helps ──
+      const hunt = { words: [], where: [], found: [], active: false, step: 0, helps: 0, glowUntil: 0, since: 0, cue: new Set(), autoOpen: false };
+      const kindOf = (k) => k % 4 === 0 ? "stargazer lily" : ["crimson rose", "pink rose", "peach rose"][k % 3];
+      function describe(k) {
+        const p = flowers[k].g.position;
+        return "a " + kindOf(k) + ", " + (p.y > 1.1 ? "high near the crown" : p.y > 0.55 ? "around the middle" : "low, close to the wrapping") + ", " + (Math.hypot(p.x, p.z) < 0.55 ? "close to the centre" : "toward the outer edge");
+      }
+      const nextIdx = () => hunt.found.findIndex((f) => !f);
+      function renderFound() {
+        $("found").textContent = hunt.words.map((w, i) => hunt.found[i] ? w : "\u2022\u2022\u2022").join("   \u00B7   ");
+        hunt.cue = new Set(hunt.where.filter((k, i) => !hunt.found[i]));
+      }
+      function showCard(id, text, ms) {
+        const el = $(id);
+        el.textContent = text;
+        el.style.opacity = 1;
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.style.opacity = 0, ms);
+      }
+      function guideText() {
+        const n = hunt.words.length, left = hunt.found.filter((f) => !f).length, i = nextIdx();
+        if (!left) return "You found every word \u2764";
+        return "A secret message of " + n + (n === 1 ? " word is" : " words is") + " hidden in this bouquet \u2014 each word sits inside a different flower.\n\nTap the flowers to find them. The flowers that hide a word give a small pulse every few seconds.\n\nFound " + (n - left) + " of " + n + "." + (hunt.step === i + 1 ? "\n\nHint: word " + (i + 1) + " hides in " + describe(hunt.where[i]) + "." : "");
+      }
+      function openGuide() {
+        $("gtext").textContent = guideText();
+        $("gshow").classList.toggle("gone", !(hunt.helps >= 2 || now() - hunt.since > 45));
+        $("guide").classList.remove("gone");
+      }
+      function startHunt(words, where) {
+        Object.assign(hunt, { words, where, found: words.map(() => false), active: true, step: 0, helps: 0, since: now(), autoOpen: true });
+        document.body.classList.add("hunt");
+        CONTROLS_HINT = "\u{1F4A1} Tap the bulb to find the secret message";
+        renderFound();
+      }
+      function finish() {
+        hunt.active = false;
+        hunt.cue.clear();
+        $("guide").classList.add("gone");
+        $("found").style.opacity = 0;
+        showCard("reveal", hunt.words.join(" "), 9000);
+        for (let n = 0; n < 90; n++) emit(1, V((rnd() - 0.5) * 2.8, 1.9 + rnd() * 1.5, (rnd() - 0.5) * 1.6), 0.5, -0.5);
+        setTimeout(() => { $("found").style.opacity = 0.9; }, 9500);
+      }
+      function onFlower(k, x, y) {
+        if (!hunt.active) return;
+        const i = hunt.where.indexOf(k);
+        if (i < 0) return toast("Just a flower \u2014 keep looking");
+        if (hunt.found[i]) return toast("You already found this word");
+        hunt.found[i] = true;
+        const b = document.createElement("div");
+        b.className = "bubble";
+        b.textContent = hunt.words[i];
+        b.style.left = x + "px";
+        b.style.top = y + "px";
+        document.body.appendChild(b);
+        setTimeout(() => b.remove(), 2700);
+        renderFound();
+        const left = hunt.found.filter((f) => !f).length;
+        if (left) toast(left + (left === 1 ? " word left" : " words left"));
+        else finish();
+      }
+      function glow(k) {
+        let n = 0;
+        const id = setInterval(() => {
+          flowers[k].pop = now();
+          if (++n >= 4) clearInterval(id);
+        }, 650);
+      }
+      $("bulb").onclick = () => $("guide").classList.contains("gone") ? openGuide() : $("guide").classList.add("gone");
+      $("gclose").onclick = () => $("guide").classList.add("gone");
+      $("ghint").onclick = () => {
+        const i = nextIdx();
+        if (i < 0) return;
+        hunt.helps++;
+        if (hunt.step !== i + 1) hunt.step = i + 1;
+        else glow(hunt.where[i]);
+        openGuide();
+      };
+      $("gglow").onclick = () => {
+        hunt.helps++;
+        hunt.glowUntil = now() + 6;
+        $("guide").classList.add("gone");
+        toast("Look for the flowers that glow");
+      };
+      $("gshow").onclick = () => {
+        hunt.found.fill(true);
+        renderFound();
+        finish();
+      };
+      function applyShared(d) {
+        const name = String(d.n || "").slice(0, 20);
+        setName(name.toUpperCase());
+        document.title = "A bouquet for " + name;
+        if (Number.isInteger(d.m) && MOODS[d.m]) setMood(mood = d.m, true);
+        if (Array.isArray(d.w) && d.w.length && d.w.length === (d.h || []).length && d.h.every((k) => Number.isInteger(k) && k >= 0 && k < flowers.length)) startHunt(d.w.slice(0, 8).map((w) => String(w).slice(0, 14)), d.h);
+      }
+      // ── sender: create the box ──
+      const isHosted = /^https?:$/.test(location.protocol);
+      let site = "";
+      try {
+        site = localStorage.getItem("bq-site") || "";
+      } catch (e) {
+      }
+      if (!(window.crypto && crypto.subtle)) $("share").style.display = "none";
+      $("share").onclick = () => {
+        $("shn").value = nmI.value.trim();
+        $("shsite").value = site;
+        $("shsite").style.display = isHosted ? "none" : "";
+        $("shout").classList.add("gone");
+        sheet.classList.toggle("gone");
+      };
+      $("shx").onclick = () => sheet.classList.add("gone");
+      $("shgo").onclick = async () => {
+        const name = $("shn").value.trim();
+        if (!name) return toast("Type a name first");
+        let base = isHosted ? location.href.split("#")[0] : $("shsite").value.trim().split("#")[0];
+        if (!isHosted && base) {
+          if (!/^https?:\/\//i.test(base)) base = "https://" + base;
+          if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(base)) return toast("That page address does not look right");
+          site = base;
+          try {
+            localStorage.setItem("bq-site", base);
+          } catch (e) {
+          }
+        }
+        const words = $("shm").value.trim().split(/\s+/).filter(Boolean).slice(0, 8).map((w) => w.slice(0, 14));
+        try {
+          const token = await seal({ v: 2, n: name, m: mood, w: words, h: pickFlowers(words.length) });
+          lastUrl = base ? base + "#" + token : "";
+          lastBox = new File([boxHtml(token)], "a-bouquet-for-you.html", { type: "text/html" });
+          $("shwa").style.display = $("shcopy").style.display = lastUrl ? "" : "none";
+          if (lastUrl) $("shwa").href = "https://wa.me/?text=" + encodeURIComponent("\u{1F490} A bouquet for you \u2014 " + lastUrl);
+          $("shnote").textContent = lastUrl ? "Your link opens straight in the browser \u2014 nothing to download." : "No page address yet: paste your GitHub Pages address above for a direct link, or send the saved file.";
+          $("shout").classList.remove("gone");
+          toast(lastUrl ? "Private link ready" : "Private box ready");
+        } catch (e) {
+          showErr(e);
+          toast("Could not create the box");
+        }
+      };
+      $("shsend").onclick = async () => {
+        if (navigator.share) {
+          try {
+            if (lastUrl) await navigator.share({ title: "A Bouquet For You", text: "\u{1F490} A bouquet for you", url: lastUrl });
+            else if (navigator.canShare && navigator.canShare({ files: [lastBox] })) await navigator.share({ title: "A Bouquet For You", text: "\u{1F490} A bouquet for you", files: [lastBox] });
+            else return saveBox();
+            return;
+          } catch (e) {
+            if (e.name === "AbortError") return;
+          }
+        }
+        lastUrl ? $("shcopy").click() : saveBox();
+      };
+      $("shsave").onclick = saveBox;
+      $("shcopy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(lastUrl);
+          toast("Link copied");
+        } catch (e) {
+          toast("Could not copy \u2014 use Save as file");
+        }
+      };
+      // ── receiver: open the box (from a link or from a saved box file) ──
+      let token = "";
+      try {
+        const boxEl = document.getElementById("box");
+        token = boxEl ? JSON.parse(boxEl.textContent).t : location.hash.slice(1);
+      } catch (e) {
+      }
+      if (/^k\./.test(token)) {
+        document.body.classList.add("shared");
+        if (!(window.crypto && crypto.subtle)) toast("Please open this in Chrome or Safari");
+        else unseal(token).then(applyShared, () => toast("This private box looks damaged"));
+      }
+      const qs = new THREE.Quaternion(), eu = new THREE.Euler();
+      // ── frame update + render loop ──
+      function update(t, dt) {
+        if (mode === "auto") aT = Math.min(clock, END);
+        else aT += Math.sign(aGoal - aT) * Math.min(Math.abs(aGoal - aT), dt * END / 3.5);
+        U.uT.value = aT;
+        if (spin) spinA += dt * W0;
+        if (!ptr.size) {
+          azU = Math.max(-AZ, Math.min(AZ, azU - yawV * dt));
+          yawV *= Math.exp(-dt * 2.2);
+        }
+        G.rotation.y = 0.5 + spinA;
+        const lt = t % T, zE = ss(6, 10.5, lt) * (1 - ss(11, 15, lt)), fit = Math.max(1, 0.58 / aspect), dist = (8.4 - 3.4 * zE) * fit * zoomU, ty = -0.1 + 0.9 * zE, ang = 0.11 + pitU;
+        const az = azU + Math.sin(t * W0) * 0.05 + mx * 0.12, el = ang;
+        const np = V(dist * Math.sin(az) * Math.cos(el), ty + dist * Math.sin(el), dist * Math.cos(az) * Math.cos(el)), nt2 = V(0, ty - 0.5, 0);
+        cinW += ((cinOn ? 1 - ss(END - 1.8, END, aT) : 0) - cinW) * (1 - Math.exp(-dt * 3));
+        if (cinW > 2e-3) {
+          const tc2 = Math.min(1, aT / SPAN), P = toWorld(trail(0, tc2)), ca = tc2 * 3 + 0.3, far = 10.5 * fit, cp = toWorld(V(far * Math.cos(ca), P.y * 0.45 + 1.6, far * Math.sin(ca))), ct = P.clone().lerp(V(0, P.y * 0.4 - 0.2, 0), 0.6);
+          np.lerp(cp, cinW);
+          nt2.lerp(ct, cinW);
+        }
+        cam.position.copy(np);
+        cam.lookAt(nt2);
+        if (!introDone && aT >= END) {
+          introDone = true;
+          idleAt = now();
+          document.body.classList.remove("idle");
+          clearTimeout(hintTimer);
+          hint.textContent = CONTROLS_HINT;
+          hint.style.opacity = 0.75;
+          hintTimer = setTimeout(() => hint.style.opacity = 0, 7e3);
+        }
+        if (introDone && now() - idleAt > 5 && !ptr.size && document.activeElement !== nmI && sheet.classList.contains("gone")) document.body.classList.add("idle");
+        if (hunt.autoOpen && (introDone || !cinOn)) {
+          hunt.autoOpen = false;
+          openGuide();
+        }
+        const n = now();
+        for (const f of flowers) {
+          const e = n - f.pop;
+          let s = 1, tw = 0;
+          if (e < 1.8) {
+            const k = Math.exp(-3 * e);
+            s = 1 + 0.32 * k * Math.sin(e * 15);
+            tw = Math.sin(e * 13) * 0.25 * k;
+          }
+          if (hunt.active && hunt.cue.has(f.k)) {
+            const g = n < hunt.glowUntil;
+            s *= 1 + (g ? 0.22 : 0.09) * Math.pow(Math.max(0, Math.sin(t * W0 * 5 + f.k)), 6) + (g ? 0.12 : 0);
+          }
+          f.g.scale.setScalar(s);
+          f.g.quaternion.copy(f.q0).multiply(qs.setFromEuler(eu.set(Math.sin(t * W0 * 2 + f.k) * 0.035 + tw, 0, Math.cos(t * W0 * 3 + f.k * 1.3) * 0.035)));
+        }
+        const blm = ss(END - 0.9, END + 0.3, aT), roam = (mode === "manual" ? 1 - Math.min(1, Math.abs(aGoal - aT) / 0.8) : 0) * (1 - Math.min(1, aT / END)), act = n < bfUntil && bfTarget, des = act ? bfTarget.clone().add(V(Math.sin(t * 3) * 0.15, Math.cos(t * 4) * 0.1, 0)) : toWorld(trail(0, Math.min(1, aT / SPAN)).add(wob(0, aT))).lerp(bpos(t), blm).add(drift(0, t, 0.12 + 0.9 * roam * (1 - blm))), prev = bf.position.clone();
+        bfCur.lerp(des, 1 - Math.exp(-dt * (act ? 2.2 : 5 + 25 * (1 - ss(END - 0.9, END + 0.3, aT)))));
+        bf.position.copy(bfCur);
+        const dv = bfCur.clone().sub(prev);
+        if (dv.length() > 6e-4) hd.lerp(dv.normalize(), 0.12);
+        bf.lookAt(bfCur.clone().add(hd));
+        bf.visible = true;
+        bf.scale.setScalar(0.9 * (1 + 0.9 * (1 - Math.min(1, aT / END))));
+        const th = 0.1 + 0.85 * Math.sin(t * (act ? W0 * 48 : W0 * 38) + 1.5 * Math.sin(t * W0 * 2));
+        wings[0].rotation.z = th;
+        wings[1].rotation.z = -th;
+        for (let i = 0; i < NPT; i++) {
+          const q = pp[i];
+          if (q.life > 0) {
+            q.life -= dt;
+            q.v.multiplyScalar(1 - dt * 0.5);
+            q.v.y -= dt * 1.1;
+            q.p.addScaledVector(q.v, dt);
+            q.p.x += Math.sin(t * q.w + i) * dt * 0.25;
+            dum.position.copy(q.p);
+            dum.rotation.set(q.r.x + t * q.w, q.r.y + t, q.r.z);
+            dum.scale.setScalar(Math.max(1e-3, Math.min(1, q.life)));
+          } else {
+            dum.position.set(0, -99, 0);
+            dum.scale.setScalar(1e-3);
+          }
+          dum.updateMatrix();
+          pm.setMatrixAt(i, dum.matrix);
+        }
+        pm.instanceMatrix.needsUpdate = true;
+        ambientUpdate(t);
+        glassUpdate(t);
+        try {
+          R.render(scene, cam);
+        } catch (e) {
+          showErr(e);
+          if (glass.visible) {
+            glassOff = true;
+            glass.visible = false;
+            R.render(scene, cam);
+          }
+        }
+      }
+      let last = performance.now();
+      function loop() {
+        const nw = performance.now(), dt = Math.min(0.05, (nw - last) / 1e3);
+        last = nw;
+        clock += dt;
+        if (recording) {
+          const left = T - (clock - recT0);
+          $("rl").textContent = Math.max(0, Math.ceil(left)) + "s";
+          if (left <= 0) {
+            recording = false;
+            rec.stop();
+          }
+        }
+        requestAnimationFrame(loop);
+        try {
+          update(clock, dt);
+        } catch (e) {
+          showErr(e);
+          try {
+            R.render(scene, cam);
+          } catch (_) {
+          }
+        }
+      }
+      loop();
+    })();
+  </script>
+</body>
+</html>
