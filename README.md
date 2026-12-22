@@ -20,7 +20,6 @@ An interactive 3D flower bouquet for the browser — one HTML file, no build ste
 
 **Files**
 - `index.html` — the bouquet (loads three.js r128 from a CDN, so it needs internet once)
-- `night-bloom.html` — a second, fully offline generative piece: a calm night meadow
 
 **Deploy on GitHub Pages**
 Upload the files to a repository root → Settings → Pages → Deploy from branch `main` / root → open `https://<user>.github.io/<repo>/`.
