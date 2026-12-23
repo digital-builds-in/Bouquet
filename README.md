@@ -2,6 +2,10 @@
 
 An interactive 3D flower bouquet for the browser — one HTML file, no build step.
 
+**Live site:** https://digital-builds-in.github.io/Bouquet/
+
+![A Bouquet For You: the finished 3D bouquet](screenshot.jpg)
+
 **What you see**
 - A cinematic opening: the camera follows a butterfly as it spirals up, shedding the dust the bouquet is built from
 - A calm, minimal finished scene: the bouquet, one butterfly and (optionally) a name in translucent glass lettering behind it
@@ -20,6 +24,14 @@ An interactive 3D flower bouquet for the browser — one HTML file, no build ste
 
 **Files**
 - `index.html` — the bouquet (loads three.js r128 from a CDN, so it needs internet once)
+
+**Run locally**
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open <http://localhost:8080>. No build step.
 
 **Deploy on GitHub Pages**
 Upload the files to a repository root → Settings → Pages → Deploy from branch `main` / root → open `https://<user>.github.io/<repo>/`.
