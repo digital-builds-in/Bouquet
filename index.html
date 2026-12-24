@@ -275,10 +275,10 @@
   </div>
 
   <!-- 3D engine (pinned version), with a backup source -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js" integrity="sha384-Lwojr+0fOVR25P8bdL6E0T2dv0q0ZT4Yy2Ia1dGOz6b5jLSzWZkdqlw0cKTQYKzT" crossorigin="anonymous"></script>
   <script>
     if (typeof THREE === "undefined") {
-      document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');
+      document.write('<script src="https://unpkg.com/three@0.159.0/build/three.min.js" integrity="sha384-Lwojr+0fOVR25P8bdL6E0T2dv0q0ZT4Yy2Ia1dGOz6b5jLSzWZkdqlw0cKTQYKzT" crossorigin="anonymous"><\/script>');
     }
   </script>
 
@@ -302,7 +302,10 @@
       const GA = Math.PI * (3 - Math.sqrt(5)), V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
       // ── renderer, scene, camera, lights ──
       const cv = document.getElementById("c");
+      // keep the r128 look on newer three.js: old colour handling and light strength
+      THREE.ColorManagement.enabled = false;
       const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+      R.useLegacyLights = true;
       R.outputEncoding = THREE.sRGBEncoding;
       R.toneMapping = THREE.ACESFilmicToneMapping;
       R.toneMappingExposure = 1;
@@ -322,6 +325,9 @@
         x.fillRect(0, 0, 256, 456);
         const t = new THREE.CanvasTexture(c);
         t.encoding = THREE.sRGBEncoding;
+        // upload as sRGB, then clear the tag so the backdrop is tone mapped as it was in r128
+        R.initTexture(t);
+        t.colorSpace = THREE.NoColorSpace;
         return t;
       }
       scene.background = backdrop(["#5d3548", "#2d1824", "#12080e"]);
@@ -845,7 +851,7 @@
       n.xy+=.04*hh*vec2(sin(v.x*22.+t*1.6755+v.y*9.),cos(v.y*16.+t*1.2566+v.x*11.));n=normalize(n);
       vec3 V=normalize(cameraPosition-vWP);
       vec2 suv=gl_FragCoord.xy/res;vec2 off=n.xy*(70.*(.25+hh))/res;
-      vec3 bgc=vec3(texture2D(bg,suv+off*1.18).r,texture2D(bg,suv+off).g,texture2D(bg,suv+off*.82).b);
+      vec3 bgc=pow(vec3(texture2D(bg,suv+off*1.18).r,texture2D(bg,suv+off).g,texture2D(bg,suv+off*.82).b),vec3(.4545));
       vec3 tint=mix(gA,gB,.5+.5*sin(v.x*3.+v.y*1.5+t*.4189));
       vec3 base=tint*(.7+.5*(1.-hh*.5))+bgc*.35;
       float fr=pow(1.-max(dot(n,V),0.),2.2);base+=fr*(.25+.4*tint);

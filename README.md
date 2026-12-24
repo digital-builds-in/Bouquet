@@ -23,7 +23,7 @@ An interactive 3D flower bouquet for the browser — one HTML file, no build ste
 *Honest limits:* anyone who holds the complete link can open it, so send it only to the person it is for. The encryption keeps the content from servers, link previews and anyone who sees only part of the message.
 
 **Files**
-- `index.html` — the bouquet (loads three.js r128 from a CDN, so it needs internet once)
+- `index.html` — the bouquet (loads three.js r159 from a CDN, so it needs internet once)
 
 **Run locally**
 
@@ -36,4 +36,4 @@ Then open <http://localhost:8080>. No build step.
 **Deploy on GitHub Pages**
 Upload the files to a repository root → Settings → Pages → Deploy from branch `main` / root → open `https://<user>.github.io/<repo>/`.
 
-**Credits** — 3D engine: [three.js](https://threejs.org) r128 (MIT). All other code is original.
+**Credits** — 3D engine: [three.js](https://threejs.org) r159 (MIT). All other code is original.
