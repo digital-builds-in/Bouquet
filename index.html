@@ -212,6 +212,8 @@
     .sheet button, .sheet a { flex: 1; text-align: center; font: inherit; font-size: 13px; color: inherit; text-decoration: none; cursor: pointer;
       background: rgba(255,160,190,.2); border: 1px solid rgba(255,220,232,.25); border-radius: 12px; padding: 10px 8px; }
     .nmbox input { font-size: 16px; }
+    h1.ttl, p.hint { margin: 0; }
+
     .shared #nmb, .shared #ed, .shared #share { display: none !important; }
     #found { position: fixed; left: 0; right: 0; top: calc(64px + env(safe-area-inset-top, 0px)); text-align: center; font-size: 15px; letter-spacing: .06em; opacity: .9; pointer-events: none; text-shadow: 0 1px 8px #000; padding: 0 14px; }
     #reveal { position: fixed; left: 50%; transform: translateX(-50%); width: min(88vw, 340px); box-sizing: border-box; padding: 11px 14px; border-radius: 16px; text-align: center; font-size: 13px; line-height: 1.45; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 4; }
@@ -230,10 +232,10 @@
 <body class="idle">
   <canvas id="c"></canvas>
 
-  <div class="ttl">A Bouquet For You</div>
+  <header><h1 class="ttl">A Bouquet For You</h1></header>
   <button id="ed" class="glass">✎ Name</button>
   <div id="err"></div>
-  <div class="hint" id="hint">Watch the butterflies build the bouquet · tap anywhere to take over</div>
+  <p class="hint" id="hint" role="status">Watch the butterflies build the bouquet · tap anywhere to take over</p>
   <div id="toast" class="glass"></div>
   <noscript><p style="position:fixed;top:40%;width:100%;text-align:center">Please enable JavaScript to see the bouquet.</p></noscript>
 
@@ -242,7 +244,7 @@
     <input id="shn" maxlength="20" placeholder="Type his/her name…" autocomplete="off" aria-label="His or her name">
     <input id="shm" maxlength="60" placeholder="Secret message, e.g. I love you" autocomplete="off" aria-label="Secret message">
     <input id="shsite" type="url" placeholder="Your page address for a direct link, e.g. https://you.github.io/bouquet/" autocomplete="off" aria-label="Your page address">
-    <small>Encrypted on this device (AES-256). Each word of your message hides in a random flower, and your person gets hints to find them.</small>
+    <small>Encrypted on this device (AES-256). Anyone who has the link or file can open it. Each word of your message hides in a random flower, and your person gets hints to find them.</small>
     <div class="sh-row"><button id="shgo">Create private link</button><button id="shx">Close</button></div>
     <div id="shout" class="gone">
       <small id="shnote"></small>
@@ -260,7 +262,7 @@
   <div id="found" aria-live="polite"></div>
   <div id="reveal" class="glass"></div>
 
-  <div class="dock">
+  <main class="dock" aria-label="Bouquet controls">
     <button id="sv" class="glass">⬇ Save video</button>
     <div class="nmbox glass" id="nmb">
       <input id="nm" maxlength="20" placeholder="Type his/her name…" enterkeyhint="done" autocomplete="off" aria-label="His or her name">
@@ -272,7 +274,7 @@
       <button id="rec"><i>●</i><span id="rl">Loop</span></button>
       <button id="share"><i>➤</i><span>Share</span></button>
     </div>
-  </div>
+  </main>
 
   <!-- 3D engine (pinned version), with a backup source -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js" integrity="sha384-Lwojr+0fOVR25P8bdL6E0T2dv0q0ZT4Yy2Ia1dGOz6b5jLSzWZkdqlw0cKTQYKzT" crossorigin="anonymous"></script>
@@ -1121,7 +1123,7 @@
         a.click();
         a.remove();
       };
-      // ── private box: end-to-end encrypted, the name and message never touch a server ──
+      // ── private box: sealed in the browser, the name and message are not sent to a server ──
       // Name, mood and the secret message are sealed with AES-256-GCM in this browser. The key travels with the box
       // (in the URL fragment after "#", which browsers never send anywhere, or inside a saved box file), so servers,
       // link previews and the host of this page see nothing readable.
@@ -1471,6 +1473,19 @@
         }
       }
       loop();
+      // ── keyboard support for the two panels: move focus in, Escape closes, focus returns ──
+      [["sheet", "shx", "shn"], ["guide", "gclose", "ghint"]].forEach(([id, closer, first]) => {
+        const panel = $(id);
+        let open = false, back = null;
+        new MutationObserver(() => {
+          const now = !panel.classList.contains("gone");
+          if (now === open) return;
+          open = now;
+          if (now) { back = document.activeElement; $(first).focus({ preventScroll: true }); }
+          else if (back && back.isConnected && (panel.contains(document.activeElement) || document.activeElement === document.body)) back.focus({ preventScroll: true });
+        }).observe(panel, { attributes: true, attributeFilter: ["class"] });
+        panel.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $(closer).click(); } });
+      });
     })();
   </script>
 </body>
