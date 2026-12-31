@@ -37,3 +37,5 @@ Then open <http://localhost:8080>. No build step.
 Upload the files to a repository root → Settings → Pages → Deploy from branch `main` / root → open `https://<user>.github.io/<repo>/`.
 
 **Credits** — 3D engine: [three.js](https://threejs.org) r159 (MIT). All other code is original.
+
+Licensed under the [MIT License](LICENSE).
